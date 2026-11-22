@@ -150,7 +150,10 @@ export default function DelhiOtpFlow({ onChallansFound, onBack, onCancel, initia
     setRunId(initialRun.runId)
     applyChallengeActions(initialRun)
 
-    if (isOtpStep(initialRun.nextAction) || isOtpStep(initialRun.nextOtpAction)) {
+    if (
+      initialRun.nextAction !== 'SUBMIT_MOBILE' &&
+      (isOtpStep(initialRun.nextAction) || isOtpStep(initialRun.nextOtpAction))
+    ) {
       setStep(STEPS.OTP)
       startResendCooldown()
       return

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import DelhiOtpFlow from './DelhiOtpFlow'
 
 describe('DelhiOtpFlow', () => {
-  const httpFetch = global.fetch
+  const httpFetch = globalThis.fetch
   const onChallansFound = vi.fn()
   const onBack = vi.fn()
 
@@ -13,7 +13,7 @@ describe('DelhiOtpFlow', () => {
   })
 
   afterEach(() => {
-    global.fetch = httpFetch
+    globalThis.fetch = httpFetch
   })
 
   it('renders vehicle and mobile input step', () => {
@@ -44,7 +44,7 @@ describe('DelhiOtpFlow', () => {
   })
 
   it('shows OTP step after successful run creation', async () => {
-    global.fetch = vi.fn(async () => ({
+    globalThis.fetch = vi.fn(async () => ({
       ok: true,
       status: 200,
       json: async () => ({
@@ -73,8 +73,53 @@ describe('DelhiOtpFlow', () => {
     expect(screen.getByRole('button', { name: /Verify OTP/i })).toBeInTheDocument()
   })
 
+  it('submits the mobile action for an initial run before showing the OTP step', async () => {
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        nextAction: 'SUBMIT_FETCH_OTP',
+        nextOtpAction: 'SUBMIT_FETCH_OTP',
+        resendAction: 'RESEND_FETCH_OTP'
+      })
+    }))
+
+    render(
+      <DelhiOtpFlow
+        onChallansFound={onChallansFound}
+        onBack={onBack}
+        initialRun={{
+          runId: 'run-initial',
+          vehicleNumber: 'DL05CX4567',
+          mobileNumber: '9876543210',
+          nextAction: 'SUBMIT_MOBILE',
+          nextOtpAction: 'SUBMIT_FETCH_OTP'
+        }}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/Enter OTP/i)).toBeInTheDocument()
+    })
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/delhi-otp/runs/run-initial/actions'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'SUBMIT_MOBILE',
+          payload: {
+            mobileNumber: '9876543210',
+            vehicleNumber: 'DL05CX4567'
+          }
+        })
+      })
+    )
+  })
+
   it('shows error when API rejects invalid mobile', async () => {
-    global.fetch = vi.fn(async () => ({
+    globalThis.fetch = vi.fn(async () => ({
       ok: false,
       status: 400,
       json: async () => ({

@@ -253,6 +253,35 @@ describe('PayChallan page', () => {
     expect(screen.getByText('NT-DL-001')).toBeInTheDocument()
   })
 
+  it('shows external challans after Delhi verification returns no challans', async () => {
+    let resolveExternalRequest
+    const externalResponse = new Promise((resolve) => {
+      resolveExternalRequest = resolve
+    })
+    globalThis.fetch = vi.fn((url) => {
+      if (String(url).includes('/api/external/challan')) return externalResponse
+      if (String(url).includes('/api/delhi-otp/runs')) {
+        return Promise.resolve({ ok: true, json: async () => mockDelhiRun })
+      }
+      return httpFetch(url)
+    })
+
+    const user = userEvent.setup()
+    renderWithRouter(<PayChallan />, { route: '/pay-challan', path: '/pay-challan' })
+
+    await user.click(screen.getByText('All Challans (Recommended)'))
+    await user.type(screen.getByPlaceholderText(/DL8CAF1234/i), 'UP32AB1234')
+    await user.type(screen.getByPlaceholderText(/10-digit mobile number/i), '9876543210')
+    await user.click(screen.getByRole('button', { name: /Search All Challans/i }))
+
+    await user.click(await screen.findByRole('button', { name: /Simulate Empty Delhi Results/i }))
+    expect(await screen.findByText(/Fetching e-Challan\/Parivahan records/i)).toBeInTheDocument()
+
+    resolveExternalRequest({ ok: true, json: async () => mockChallanApiResponse })
+    expect(await screen.findByText('NT-001')).toBeInTheDocument()
+    expect(screen.queryByTestId('delhi-otp-flow')).not.toBeInTheDocument()
+  })
+
   it('shows an error when both sources return no challans', async () => {
     globalThis.fetch = vi.fn(async (url) => {
       if (String(url).includes('/api/external/challan')) {

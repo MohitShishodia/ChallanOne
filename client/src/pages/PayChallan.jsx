@@ -795,7 +795,10 @@ export default function PayChallan() {
                 </div>
               )}
 
-              {flowType === FLOW_TYPES.ALL_CHALLANS && combinedRun && !showResult && (
+              {flowType === FLOW_TYPES.ALL_CHALLANS &&
+                combinedRun &&
+                !showResult &&
+                !verifiedDelhiResults && (
                 <div className="surface-card p-4 md:p-6">
                   <DelhiOtpFlow
                     key={combinedRun.runId}
@@ -806,6 +809,24 @@ export default function PayChallan() {
                   />
                 </div>
               )}
+
+              {flowType === FLOW_TYPES.ALL_CHALLANS &&
+                combinedRun &&
+                verifiedDelhiResults &&
+                combinedExternalStatus !== 'complete' && (
+                  <div
+                    role="status"
+                    className="surface-card flex min-h-[280px] flex-col items-center justify-center p-6 text-center"
+                  >
+                    <div className="h-10 w-10 animate-spin rounded-full border-4 border-red-100 border-t-brand-red" />
+                    <p className="mt-4 text-[14px] font-medium text-slate-700">
+                      Fetching e-Challan/Parivahan records...
+                    </p>
+                    <p className="mt-1 text-[12px] text-slate-500">
+                      Delhi verification is complete. Please wait while we finish fetching your challans.
+                    </p>
+                  </div>
+                )}
 
               {isVehicleSearchFlow && loading && (
                 <div className="surface-card min-h-[420px] opacity-40">
