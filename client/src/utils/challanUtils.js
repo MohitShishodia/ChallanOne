@@ -84,7 +84,11 @@ export function formatChallanTime(dateStr) {
 }
 
 export function mapChallanRecord(raw, vehicleNumber, idx = 0) {
-  const isCourtChallan = raw.courtChallan === true;
+  const sentToRegCourt =
+    raw.sentToRegCourt === true ||
+    String(raw.sentToRegCourt || '').toLowerCase() === 'yes';
+  const courtName = raw.courtName || null;
+  const isCourtChallan = raw.courtChallan === true || sentToRegCourt || Boolean(courtName);
   const challanType = (raw.challanType || '').toUpperCase();
   const displayType = getChallanDisplayType({ courtChallan: isCourtChallan, challanType });
   const noticeId = getNoticeId(raw);
@@ -108,11 +112,10 @@ export function mapChallanRecord(raw, vehicleNumber, idx = 0) {
     location: raw.challanPlace || raw.location || 'N/A',
     displayType,
     isCourtChallan,
-    courtName: raw.courtName || null,
+    state: raw.state || raw.stateName || null,
+    courtName,
     courtAddress: raw.courtAddress || null,
-    sentToRegCourt:
-      raw.sentToRegCourt === true ||
-      String(raw.sentToRegCourt || '').toLowerCase() === 'yes',
+    sentToRegCourt,
     courtFee: isCourtChallan ? (parseFloat(raw.courtFee) || 0) : 0,
     section: getOffenceSection(raw),
     accusedName: raw.accusedName || raw.ownerName || null,
@@ -160,11 +163,27 @@ export function sumChallanFineAmounts(challans) {
   return challans.reduce((sum, c) => sum + (c.amount || 0), 0);
 }
 
-export function calculatePaymentTotal(challans, convenienceFee = 20, { includeCourtFees = false } = {}) {
-  const subtotal = sumChallanFineAmounts(challans);
-  const courtFeeTotal = includeCourtFees
-    ? challans.reduce((s, c) => s + (c.courtFee || 0), 0)
-    : 0;
-  const total = subtotal + courtFeeTotal + convenienceFee;
-  return { subtotal, courtFeeTotal, convenienceFee, total };
+export function calculatePaymentTotal(challans) {
+  const subtotalPaise = challans.reduce(
+    (sum, challan) => sum + Math.round((Number(challan.amount) || 0) * 100),
+    0
+  );
+  const serviceFeePaise = challans.reduce((sum, challan) => {
+    const isCourt = Boolean(
+      challan.isCourtChallan ||
+      challan.courtChallan ||
+      challan.sentToRegCourt ||
+      challan.courtName
+    );
+    return sum + (isCourt ? 100000 : 10000);
+  }, 0);
+  const gstPaise = Math.round(serviceFeePaise * 0.18);
+  const totalPaise = subtotalPaise + serviceFeePaise + gstPaise;
+
+  return {
+    subtotal: subtotalPaise / 100,
+    serviceFee: serviceFeePaise / 100,
+    gstAmount: gstPaise / 100,
+    total: totalPaise / 100
+  };
 }

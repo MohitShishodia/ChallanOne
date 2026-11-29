@@ -128,18 +128,16 @@ export default function Terms() {
             </header>
             <div className="legal-body">
               <p>
-                ChallanOne charges a flat per-challan service fee in addition to the government
-                fine. Fees vary by the type of challan and may include state-specific overrides for
-                complex matters. The applicable fee for each challan is{' '}
-                <strong>displayed on the checkout screen before you pay</strong>, and current
-                pricing is published on our website.
+                ChallanOne charges a per-challan service fee in addition to the government fine:
+                ₹1,000 for each court challan and ₹100 for each other e-challan. GST at 18% is
+                charged on the service fees. The applicable fees and tax are{' '}
+                <strong>shown separately on the checkout screen before you pay</strong>.
               </p>
               <p>
                 All payments are processed via Razorpay Software Pvt. Ltd., a payment aggregator
                 authorised by the Reserve Bank of India. ChallanOne does not store your card, UPI
                 or bank credentials.
               </p>
-              <p>Applicable taxes including GST may be charged on the service fee.</p>
             </div>
           </section>
 

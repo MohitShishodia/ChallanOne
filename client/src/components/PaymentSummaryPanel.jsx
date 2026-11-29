@@ -23,9 +23,8 @@ export default function PaymentSummaryPanel({
   const [couponApplied, setCouponApplied] = useState(null)
   const [couponError, setCouponError] = useState('')
 
-  const { subtotal, convenienceFee, total } = calculatePaymentTotal(selectedChallans)
+  const { subtotal, serviceFee, gstAmount, total } = calculatePaymentTotal(selectedChallans)
   const discount = couponApplied?.amount || 0
-  const savings = selectedChallans.reduce((sum, c) => sum + (c.courtFee || 0), 0)
   const payable = Math.max(0, total - discount)
 
   const applyCoupon = () => {
@@ -45,6 +44,7 @@ export default function PaymentSummaryPanel({
         <div className="border-b border-slate-100 px-4 py-3.5">
           <h3 className="text-[15px] font-bold text-slate-900">Payment Summary</h3>
           <p className="mt-0.5 text-[11px] text-slate-500">Review and pay selected challans</p>
+          <p className="mt-1 text-[11px] text-slate-500">Per challan: ₹1,000 court · ₹100 e-challan + 18% GST</p>
         </div>
 
         <div className="space-y-3 px-4 py-3.5">
@@ -56,15 +56,13 @@ export default function PaymentSummaryPanel({
             <span className="text-slate-500">Challan Amount</span>
             <span className="font-bold text-slate-900">{formatAmount(subtotal)}</span>
           </div>
-          {savings > 0 && (
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-emerald-600">You Save (Court Fine Waived)</span>
-              <span className="font-semibold text-emerald-600">− {formatAmount(savings)}</span>
-            </div>
-          )}
           <div className="flex items-center justify-between text-[13px]">
-            <span className="text-slate-500">Convenience Fee</span>
-            <span className="font-medium text-slate-700">{formatAmount(convenienceFee)}</span>
+            <span className="text-slate-500">Legal / Service Fee</span>
+            <span className="font-medium text-slate-700">{formatAmount(serviceFee)}</span>
+          </div>
+          <div className="flex items-center justify-between text-[13px]">
+            <span className="text-slate-500">GST @ 18% on Legal / Service Fee</span>
+            <span className="font-medium text-slate-700">{formatAmount(gstAmount)}</span>
           </div>
           {discount > 0 && (
             <div className="flex items-center justify-between text-[13px]">

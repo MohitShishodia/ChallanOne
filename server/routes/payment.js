@@ -6,6 +6,7 @@ import PaymentModel from '../models/Payment.js';
 import ReceiptModel from '../models/Receipt.js';
 import UserModel from '../models/User.js';
 import { emitPaymentEvent } from '../utils/searchLogger.js';
+import { calculateChallanPayment } from '../utils/paymentPricing.js';
 import { optionalUserAuth, userAuth } from '../middleware/userAuth.js';
 
 const router = express.Router();
@@ -108,6 +109,8 @@ router.post('/webhook', (req, res, next) => {
     const order = await razorpay.orders.fetch(payment.order_id);
     const notes = order.notes || {};
     const totalAmount = payment.amount / 100;
+    const noteAmount = key => Number.isFinite(Number(notes[key])) ? Number(notes[key]) : 0;
+    const isChallanPayment = notes.product === 'challan_payment';
     const paidAt = payment.created_at
       ? new Date(payment.created_at * 1000)
       : new Date();
@@ -118,8 +121,10 @@ router.post('/webhook', (req, res, next) => {
       user_email: notes.userEmail || undefined,
       payment_type: notes.product === 'premium_report' ? 'PREMIUM_REPORT' : 'CHALLAN',
       total_amount: totalAmount,
-      subtotal: totalAmount,
-      convenience_fee: 0,
+      subtotal: isChallanPayment ? noteAmount('subtotal') : totalAmount,
+      service_fee: noteAmount('serviceFee'),
+      gst_amount: noteAmount('gstAmount'),
+      convenience_fee: noteAmount('convenienceFee'),
       payment_method: payment.method || 'Razorpay',
       razorpay_order_id: payment.order_id,
       status: paymentStatus,
@@ -137,12 +142,14 @@ router.post('/webhook', (req, res, next) => {
 // Create Razorpay order
 router.post('/create-order', optionalUserAuth, requireRazorpay, async (req, res) => {
   try {
-    const { amount, vehicleNumber, challans, userEmail } = req.body || {};
-    const amountInPaise = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-
-    if (!Number.isSafeInteger(amountInPaise) || amountInPaise < 100) {
-      return res.status(400).json({ success: false, message: 'Amount must be at least 100 paise' });
+    const { vehicleNumber, challans, userEmail, customerName } = req.body || {};
+    let pricing;
+    try {
+      pricing = calculateChallanPayment(challans);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
     }
+    const amountInPaise = pricing.totalPaise;
 
     const receiptId = `RCPT-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
@@ -151,9 +158,19 @@ router.post('/create-order', optionalUserAuth, requireRazorpay, async (req, res)
       currency: 'INR',
       receipt: receiptId,
       notes: {
-        vehicleNumber: vehicleNumber || '',
+        product: 'challan_payment',
+        vehicleNumber: String(vehicleNumber || '').trim().toUpperCase(),
+        customerName: String(customerName || '').trim().slice(0, 100),
         userEmail: req.user?.email || userEmail || '',
-        userId: req.user?.userId || ''
+        userId: req.user?.userId || '',
+        subtotal: String(pricing.subtotal),
+        serviceFee: String(pricing.serviceFee),
+        gstAmount: String(pricing.gstAmount),
+        convenienceFee: String(pricing.convenienceFee),
+        totalAmount: String(pricing.total),
+        challanCount: String(pricing.challanCount),
+        courtChallanCount: String(pricing.courtChallanCount),
+        eChallanCount: String(pricing.eChallanCount)
       }
     };
 
@@ -265,7 +282,7 @@ router.post('/verify', optionalUserAuth, requireRazorpay, async (req, res) => {
   try {
     const {
       razorpay_order_id, razorpay_payment_id, razorpay_signature,
-      vehicleNumber, challans, subtotal, convenienceFee, totalAmount, userEmail
+      vehicleNumber, challans, userEmail, customerName
     } = req.body || {};
 
     if (
@@ -275,8 +292,11 @@ router.post('/verify', optionalUserAuth, requireRazorpay, async (req, res) => {
     ) {
       return res.status(400).json({ success: false, message: 'Missing payment verification fields' });
     }
-    if (!Array.isArray(challans)) {
-      return res.status(400).json({ success: false, message: 'Invalid challans' });
+    let pricing;
+    try {
+      pricing = calculateChallanPayment(challans);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
     }
 
     // Verify signature
@@ -294,27 +314,58 @@ router.post('/verify', optionalUserAuth, requireRazorpay, async (req, res) => {
     if (order.id !== razorpay_order_id) {
       return res.status(400).json({ success: false, message: 'Invalid payment order' });
     }
+    if (
+      order.notes?.product !== 'challan_payment' ||
+      order.amount !== pricing.totalPaise ||
+      order.amount_paid !== pricing.totalPaise ||
+      order.status !== 'paid' ||
+      order.currency !== 'INR' ||
+      Number(order.notes.subtotal) !== pricing.subtotal ||
+      Number(order.notes.serviceFee) !== pricing.serviceFee ||
+      Number(order.notes.gstAmount) !== pricing.gstAmount ||
+      Number(order.notes.convenienceFee) !== pricing.convenienceFee ||
+      Number(order.notes.totalAmount) !== pricing.total ||
+      Number(order.notes.challanCount) !== pricing.challanCount ||
+      Number(order.notes.courtChallanCount) !== pricing.courtChallanCount ||
+      Number(order.notes.eChallanCount) !== pricing.eChallanCount ||
+      (order.notes.vehicleNumber &&
+        order.notes.vehicleNumber !== String(vehicleNumber || '').trim().toUpperCase())
+    ) {
+      return res.status(400).json({ success: false, message: 'Payment amount does not match challan fees' });
+    }
     if (req.user?.userId && order.notes?.userId && req.user.userId !== order.notes.userId) {
       return res.status(403).json({ success: false, message: 'This payment belongs to another account' });
     }
 
+    const paymentVehicleNumber = order.notes.vehicleNumber || vehicleNumber;
     const paymentUserId = order.notes?.userId || req.user?.userId || undefined;
     const paymentUserEmail = req.user?.email || order.notes?.userEmail || userEmail;
+    const paymentCustomerName = String(order.notes?.customerName || customerName || '').trim();
+    const receiptCustomerName =
+      paymentCustomerName || challans.find(challan => challan?.accusedName)?.accusedName || '';
     console.log('💳 Payment signature verified; saving payment to MongoDB...');
 
     const receiptNumber = `RCPT-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+    const now = new Date();
+    const financialYearStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    const financialYear = `${financialYearStart}-${String(financialYearStart + 1).slice(-2)}`;
+    const invoiceNumber = `CO/${financialYear}/${String(now.getTime()).slice(-8)}`;
+    const firstStateChallan = challans.find(challan => challan?.state || challan?.stateName);
+    const state = firstStateChallan?.state || firstStateChallan?.stateName || '';
     const challanDbIds = challans
       .map(challan => challan?.dbId)
       .filter(id => mongoose.isValidObjectId(id));
 
     const payment = await saveRazorpayPayment(razorpay_payment_id, {
       user_id: paymentUserId,
-      vehicle_number: vehicleNumber,
+      vehicle_number: paymentVehicleNumber,
       user_email: paymentUserEmail,
       challan_ids: challanDbIds,
-      subtotal,
-      convenience_fee: convenienceFee,
-      total_amount: totalAmount,
+      subtotal: pricing.subtotal,
+      service_fee: pricing.serviceFee,
+      gst_amount: pricing.gstAmount,
+      convenience_fee: pricing.convenienceFee,
+      total_amount: pricing.total,
       payment_method: 'Razorpay',
       razorpay_order_id,
       razorpay_signature,
@@ -327,12 +378,20 @@ router.post('/verify', optionalUserAuth, requireRazorpay, async (req, res) => {
       await ReceiptModel.create({
         payment_id: payment._id,
         receipt_number: receiptNumber,
-        vehicle_number: vehicleNumber,
+        vehicle_number: paymentVehicleNumber,
         user_id: paymentUserId,
         user_email: paymentUserEmail,
+        customer_name: receiptCustomerName,
+        invoice_number: invoiceNumber,
+        state,
+        razorpay_payment_id,
+        payment_method: 'Razorpay',
         challan_details: challans,
-        amount_paid: totalAmount,
-        payment_date: new Date(),
+        subtotal: pricing.subtotal,
+        service_fee: pricing.serviceFee,
+        gst_amount: pricing.gstAmount,
+        amount_paid: pricing.total,
+        payment_date: now,
         email_sent: false,
         sms_sent: false
       });
@@ -343,8 +402,8 @@ router.post('/verify', optionalUserAuth, requireRazorpay, async (req, res) => {
     console.log('✅ Payment stored successfully in MongoDB');
 
     emitPaymentEvent(req, {
-      vehicleNumber,
-      amount: totalAmount,
+      vehicleNumber: paymentVehicleNumber,
+      amount: pricing.total,
       challansCount: challans.length,
       paymentId: razorpay_payment_id
     });
@@ -355,13 +414,19 @@ router.post('/verify', optionalUserAuth, requireRazorpay, async (req, res) => {
       razorpayPaymentId: razorpay_payment_id,
       userId: paymentUserId,
       userEmail: paymentUserEmail,
-      vehicleNumber,
+      customerName: receiptCustomerName,
+      invoiceNumber,
+      state,
+      vehicleNumber: paymentVehicleNumber,
       challans,
-      subtotal,
-      convenienceFee,
-      totalAmount,
+      subtotal: pricing.subtotal,
+      serviceFee: pricing.serviceFee,
+      gstAmount: pricing.gstAmount,
+      convenienceFee: pricing.convenienceFee,
+      totalAmount: pricing.total,
       status: 'SUCCESS',
-      paidAt: new Date().toISOString()
+      paidAt: now.toISOString(),
+      paymentMode: 'Razorpay'
     };
 
     return res.json({ success: true, message: 'Payment verified successfully', receipt });
@@ -385,8 +450,16 @@ router.get('/receipt/:id', async (req, res) => {
       receipt: {
         id: receipt.receipt_number,
         vehicleNumber: receipt.vehicle_number,
+        customerName: receipt.customer_name,
+        invoiceNumber: receipt.invoice_number,
+        state: receipt.state,
         challans: receipt.challan_details,
+        subtotal: receipt.subtotal,
+        serviceFee: receipt.service_fee,
+        gstAmount: receipt.gst_amount,
         totalAmount: receipt.amount_paid,
+        razorpayPaymentId: receipt.razorpay_payment_id,
+        paymentMode: receipt.payment_method || 'Razorpay',
         status: 'SUCCESS',
         userEmail: receipt.user_email,
         paidAt: receipt.payment_date
@@ -416,8 +489,16 @@ router.get('/user-receipts', userAuth, async (req, res) => {
       id: r.receipt_number,
       userId: r.user_id?.toString() || req.user.userId,
       vehicleNumber: r.vehicle_number,
+      customerName: r.customer_name,
+      invoiceNumber: r.invoice_number,
+      state: r.state,
       challans: r.challan_details,
+      subtotal: r.subtotal,
+      serviceFee: r.service_fee,
+      gstAmount: r.gst_amount,
       totalAmount: r.amount_paid,
+      razorpayPaymentId: r.razorpay_payment_id,
+      paymentMode: r.payment_method || 'Razorpay',
       status: 'SUCCESS',
       userEmail: r.user_email,
       paidAt: r.payment_date

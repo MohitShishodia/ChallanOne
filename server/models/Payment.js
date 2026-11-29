@@ -7,6 +7,8 @@ const paymentSchema = new mongoose.Schema({
   payment_type:        { type: String, enum: ['CHALLAN', 'PREMIUM_REPORT'], default: 'CHALLAN' },
   challan_ids:         { type: [mongoose.Schema.Types.ObjectId], ref: 'Challan', default: [] },
   subtotal:            { type: Number, default: 0 },
+  service_fee:         { type: Number, default: 0 },
+  gst_amount:           { type: Number, default: 0 },
   convenience_fee:     { type: Number, default: 0 },
   total_amount:        { type: Number, default: 0 },
   payment_method:      { type: String, default: 'Razorpay' },

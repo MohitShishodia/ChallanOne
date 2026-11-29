@@ -168,22 +168,24 @@ describe('challanUtils - sumChallanFineAmounts', () => {
 })
 
 describe('challanUtils - calculatePaymentTotal', () => {
-  it('excludes court fees by default', () => {
+  it('charges ₹100 plus 18% GST per e-challan', () => {
     const challans = [
       { amount: 500, courtFee: 0 },
       { amount: 1000, courtFee: 50 }
     ]
-    const totals = calculatePaymentTotal(challans, 20)
+    const totals = calculatePaymentTotal(challans)
     expect(totals.subtotal).toBe(1500)
-    expect(totals.courtFeeTotal).toBe(0)
-    expect(totals.total).toBe(1520)
+    expect(totals.serviceFee).toBe(200)
+    expect(totals.gstAmount).toBe(36)
+    expect(totals.total).toBe(1736)
   })
 
-  it('includes court fees when requested', () => {
-    const challans = [{ amount: 1000, courtFee: 50 }]
-    const totals = calculatePaymentTotal(challans, 20, { includeCourtFees: true })
-    expect(totals.courtFeeTotal).toBe(50)
-    expect(totals.total).toBe(1070)
+  it('charges ₹1000 plus 18% GST per court challan', () => {
+    const challans = [{ amount: 1000, isCourtChallan: true }]
+    const totals = calculatePaymentTotal(challans)
+    expect(totals.serviceFee).toBe(1000)
+    expect(totals.gstAmount).toBe(180)
+    expect(totals.total).toBe(2180)
   })
 })
 

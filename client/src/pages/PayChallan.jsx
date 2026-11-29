@@ -431,7 +431,7 @@ export default function PayChallan() {
       const userStr = localStorage.getItem('user')
       const user = userStr ? JSON.parse(userStr) : {}
       const challansToPay = data.challans.filter(c => idsToPay.includes(c.id) && c.status !== 'PAID')
-      const { subtotal, courtFeeTotal, convenienceFee, total } = calculatePaymentTotal(challansToPay)
+      const { subtotal, serviceFee, gstAmount, total } = calculatePaymentTotal(challansToPay)
       const authToken = localStorage.getItem('authToken')
       const requestHeaders = {
         'Content-Type': 'application/json',
@@ -445,7 +445,8 @@ export default function PayChallan() {
           amount: total,
           vehicleNumber: data.vehicle.number,
           challans: challansToPay,
-          userEmail: user.email || ''
+          userEmail: user.email || '',
+          customerName: user.name || ''
         })
       })
 
@@ -473,10 +474,11 @@ export default function PayChallan() {
                 vehicleNumber: data.vehicle.number,
                 challans: challansToPay,
                 subtotal,
-                courtFee: courtFeeTotal,
-                convenienceFee,
+                serviceFee,
+                gstAmount,
                 totalAmount: total,
-                userEmail: user.email || ''
+                userEmail: user.email || '',
+                customerName: user.name || ''
               })
             })
             const verifyData = await verifyResponse.json()

@@ -125,7 +125,12 @@ export default function Settings() {
 
       <Section title="Payment Settings">
         <Field label="Razorpay Enabled" cat="payment" k="razorpay_enabled" type="toggle" />
-        <Field label="Convenience Fee (%)" cat="payment" k="convenience_fee_percent" type="number" placeholder="2.5" />
+        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+          <label className="form-label">Per-challan service fees</label>
+          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            Court challan: ₹1,000 · Other e-challan: ₹100 · GST: 18% on service fees
+          </p>
+        </div>
       </Section>
 
       <Section title="Notifications">

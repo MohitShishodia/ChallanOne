@@ -21,9 +21,9 @@ router.get('/export/csv', adminAuth, requirePermission(PERMISSIONS.EXPORT_REPORT
     }
     const payments = await PaymentModel.find(filter).sort({ paid_at: -1 });
 
-    const headers = 'ID,Vehicle Number,Subtotal,Convenience Fee,Total Amount,Payment Method,Razorpay Payment ID,Status,Paid At\n';
+    const headers = 'ID,Vehicle Number,Subtotal,Service Fee,GST,Fees Including GST,Total Amount,Payment Method,Razorpay Payment ID,Status,Paid At\n';
     const rows = (payments || []).map(p =>
-      `${p._id},${p.vehicle_number},${p.subtotal},${p.convenience_fee},${p.total_amount},${p.payment_method},${p.razorpay_payment_id},${p.status},${p.paid_at}`
+      `${p._id},${p.vehicle_number},${p.subtotal},${p.service_fee || 0},${p.gst_amount || 0},${p.convenience_fee},${p.total_amount},${p.payment_method},${p.razorpay_payment_id},${p.status},${p.paid_at}`
     ).join('\n');
 
     res.setHeader('Content-Type', 'text/csv');
@@ -139,7 +139,8 @@ router.get('/', adminAuth, requirePermission(PERMISSIONS.VIEW_PAYMENTS), async (
       success: true,
       payments: (payments || []).map(p => ({
         id: p._id.toString(), vehicleNumber: p.vehicle_number,
-        subtotal: parseFloat(p.subtotal), convenienceFee: parseFloat(p.convenience_fee),
+        subtotal: parseFloat(p.subtotal), serviceFee: parseFloat(p.service_fee) || 0,
+        gstAmount: parseFloat(p.gst_amount) || 0, convenienceFee: parseFloat(p.convenience_fee),
         totalAmount: parseFloat(p.total_amount), paymentMethod: p.payment_method,
         razorpayOrderId: p.razorpay_order_id, razorpayPaymentId: p.razorpay_payment_id,
         status: p.status, paidAt: p.paid_at
@@ -165,6 +166,7 @@ router.get('/:id', adminAuth, requirePermission(PERMISSIONS.VIEW_PAYMENTS), asyn
       payment: {
         id: payment._id.toString(), vehicleNumber: payment.vehicle_number,
         challanIds: payment.challan_ids, subtotal: parseFloat(payment.subtotal),
+        serviceFee: parseFloat(payment.service_fee) || 0, gstAmount: parseFloat(payment.gst_amount) || 0,
         convenienceFee: parseFloat(payment.convenience_fee), totalAmount: parseFloat(payment.total_amount),
         paymentMethod: payment.payment_method, razorpayOrderId: payment.razorpay_order_id,
         razorpayPaymentId: payment.razorpay_payment_id, razorpaySignature: payment.razorpay_signature,

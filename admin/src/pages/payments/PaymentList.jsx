@@ -115,7 +115,7 @@ export default function PaymentList() {
     },
     {
       key: 'convenienceFee',
-      label: 'Fee',
+      label: 'Fees incl. GST',
       render: v => <span style={{ color: 'var(--color-text-muted)' }}>{formatCurrency(v)}</span>
     },
     { key: 'paymentMethod', label: 'Method' },
@@ -204,7 +204,9 @@ export default function PaymentList() {
               ['Status', ''],
               ['Total Amount', formatCurrency(detail.totalAmount)],
               ['Subtotal', formatCurrency(detail.subtotal)],
-              ['Convenience Fee', formatCurrency(detail.convenienceFee)],
+              ['Legal / Service Fee', formatCurrency(detail.serviceFee)],
+              ['GST', formatCurrency(detail.gstAmount)],
+              ['Fees incl. GST', formatCurrency(detail.convenienceFee)],
               ['Method', detail.paymentMethod],
               ['Order ID', detail.razorpayOrderId],
               ['Payment ID', detail.razorpayPaymentId],
