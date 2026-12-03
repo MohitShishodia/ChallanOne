@@ -1,12 +1,20 @@
 import { Link, useLocation, Navigate } from 'react-router-dom'
 import { useEffect } from 'react'
 import PageHeader from '../components/PageHeader'
-import PostPaymentSteps from '../components/PostPaymentSteps'
 import { saveUserPayment } from '../utils/userStorage'
 import { useAuth } from '../context/AuthContext'
 
 const formatAmount = (amount) =>
   `₹${(Number(amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+const COMPANY_DETAILS = {
+  name: 'Challan One Private Limited',
+  address: 'Ground Floor WZ-96E NEW-2, KH. NO. 3978/1932 Ring Road, New Delhi',
+  phone: '9220372007',
+  email: 'challanone1111@gmail.com',
+  gstin: '07AAOCC2011J1ZU',
+  state: '07-Delhi'
+}
 
 function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -122,11 +130,24 @@ export default function PaymentSuccess() {
       challanCount: challans.length,
       customerEmail: receipt.userEmail || user?.email || '—',
       status: receipt.status === 'SUCCESS' ? 'PAID' : 'PENDING',
-      paymentId: receipt.razorpayPaymentId || receipt.id
+      paymentId: receipt.razorpayPaymentId || receipt.id,
+      companyName: COMPANY_DETAILS.name,
+      companyAddress: COMPANY_DETAILS.address,
+      companyPhone: COMPANY_DETAILS.phone,
+      companyEmail: COMPANY_DETAILS.email,
+      companyGstin: COMPANY_DETAILS.gstin,
+      companyState: COMPANY_DETAILS.state
     }
     const safe = Object.fromEntries(
       Object.entries(values).map(([key, value]) => [key, escapeHTML(value)])
     )
+    const challanRows = challans.map((challan) => {
+      const identifier = challan.challanNumber || challan.noticeId || challan.id || '—'
+      const offence = challan.offenceDetails || challan.offenseDetails || challan.type || '—'
+      const challanDate = challan.date || challan.challanDate || challan.offenceDate || '—'
+      const location = challan.location || challan.challanPlace || challan.description || '—'
+      return `<tr><td>${escapeHTML(identifier)}</td><td>${escapeHTML(offence)}</td><td>${escapeHTML(challanDate)}</td><td>${escapeHTML(location)}</td><td>${escapeHTML(formatAmount(challan.amount))}</td></tr>`
+    }).join('') || '<tr><td colspan="5">No challan details available</td></tr>'
     const receiptHTML = `
       <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -139,7 +160,7 @@ export default function PaymentSuccess() {
         .brand{display:flex;align-items:center;gap:10px;color:#1b3550}
         .brand img{width:42px;height:42px;object-fit:contain}
         .brand-name{font-size:25px;font-weight:800;letter-spacing:-.7px}
-        .company{margin:16px 0 0;color:#586474;font-size:12px;line-height:1.55}
+        .company{margin:16px 0 0;color:#586474;font-size:11px;line-height:1.55}
         .slip-title{text-align:right;color:#1b3550}
         .slip-title h1{margin:0;font-size:18px}
         .slip-title p{margin:5px 0;font-size:12px;font-weight:700}
@@ -154,6 +175,8 @@ export default function PaymentSuccess() {
         .breakdown th{padding:12px 10px;background:#1b3550;color:#fff;text-align:left}
         .breakdown th:last-child,.breakdown td:last-child{text-align:right}
         .breakdown td{padding:12px 10px;border:1px solid #dce3ea}
+        .challans th:last-child,.challans td:last-child{text-align:right}
+        .challans td{vertical-align:top}
         .total{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:18px 14px;background:#1b3550;color:#fff}
         .total strong{font-size:24px}
         .words{margin:12px 8px;color:#586474;font-size:11px}
@@ -170,7 +193,7 @@ export default function PaymentSuccess() {
           <header class="header">
             <div>
               <div class="brand"><img src="${window.location.origin}/logo-emblem.svg" alt="ChallanOne logo"><span class="brand-name">CHALLAN ONE</span></div>
-              <p class="company">Challan Settlement Services<br>challanone.com</p>
+              <p class="company"><strong>${safe.companyName}</strong><br>${safe.companyAddress}<br>Phone: ${safe.companyPhone}<br>Email: ${safe.companyEmail}<br>GSTIN: ${safe.companyGstin}<br>State: ${safe.companyState}</p>
             </div>
             <div class="slip-title">
               <h1>PAYMENT SLIP</h1>
@@ -191,6 +214,11 @@ export default function PaymentSuccess() {
               <tr><th>Customer Name</th><td>${safe.customerName}</td><th>Vehicle No.</th><td>${safe.vehicleNumber}</td></tr>
               <tr><th>Challan No.</th><td>${safe.challanNumbers}</td><th>State</th><td>${safe.state}</td></tr>
             </tbody>
+          </table>
+          <h2>Paid Challan Details</h2>
+          <table class="breakdown challans">
+            <thead><tr><th>Challan No.</th><th>Offence</th><th>Date</th><th>Location</th><th>Fine (INR)</th></tr></thead>
+            <tbody>${challanRows}</tbody>
           </table>
           <h2>Payment Breakdown</h2>
           <table class="breakdown">
@@ -227,7 +255,17 @@ export default function PaymentSuccess() {
 
       <div className="screen-content">
         <div className="container-main py-8 md:py-12 space-y-8">
-          <PostPaymentSteps orderId={orderId} />
+          <div className="surface-card p-5 text-center md:p-6">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-xl font-bold text-emerald-600" aria-hidden="true">
+              ✓
+            </div>
+            <h1 className="mt-3 text-[20px] font-bold text-slate-900">Payment Successful</h1>
+            {orderId && (
+              <p className="mt-2 text-[12px] text-slate-500">
+                Order ID <span className="font-semibold text-slate-700">#{orderId}</span>
+              </p>
+            )}
+          </div>
 
           <div className="surface-card p-5 md:p-6 animate-fade-up">
             <h3 className="text-[16px] font-bold text-slate-900">Payment Summary</h3>
@@ -245,6 +283,31 @@ export default function PaymentSuccess() {
               <Row label="Receipt ID" value={receipt.id} />
               <Row label="Date" value={formatDate(receipt.paidAt)} />
             </div>
+            {challans.length > 0 && (
+              <div className="mt-4 border-t border-slate-100 pt-4">
+                <h4 className="text-[13px] font-bold text-slate-900">Paid challan details</h4>
+                <div className="mt-2 divide-y divide-slate-100">
+                  {challans.map((challan, index) => (
+                    <div key={challan.id || challan.noticeId || challan.challanNumber || index} className="py-3 first:pt-1">
+                      <p className="text-[12px] font-semibold text-slate-800">
+                        {challan.challanNumber || challan.noticeId || challan.id || 'Challan details unavailable'}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {challan.offenceDetails || challan.offenseDetails || challan.type || 'Offence details unavailable'}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {challan.date || challan.challanDate || challan.offenceDate || 'Date unavailable'}
+                        {' · '}
+                        {challan.location || challan.challanPlace || challan.description || 'Location unavailable'}
+                      </p>
+                      <p className="mt-1 text-[11px] font-semibold text-slate-700">
+                        Fine: {formatAmount(challan.amount)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">

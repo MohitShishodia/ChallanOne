@@ -299,7 +299,7 @@ export default function Profile() {
                       />
                     )}
                     <p className="mt-3 border-t border-slate-100 pt-3 text-[10px] leading-relaxed text-slate-400">
-                      Payment activity is shown here; challan details are checked live when you search.
+                      Payment entries retain the challan details recorded with each completed transaction.
                     </p>
                   </section>
 
@@ -317,7 +317,7 @@ export default function Profile() {
               )}
 
               {activeTab === 'payments' && (
-                <TabPanel title="Payments made" subtitle="A summary of completed transactions.">
+                <TabPanel title="Payments made" subtitle="Review each transaction and its saved challan details.">
                   {payments.length ? (
                     <>
                       <PaymentList payments={payments} />
@@ -386,6 +386,61 @@ function PaymentList({ payments }) {
             <div className="min-w-0">
               <p className="truncate text-[12px] font-semibold text-slate-800">Challan payment</p>
               <p className="text-[11px] text-slate-500">{formatPaymentDate(payment.paidAt || payment.savedAt)}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Vehicle: {payment.vehicleNumber || 'Not recorded'} · {Array.isArray(payment.challans) ? payment.challans.length : 0} challan(s)
+              </p>
+              <details className="group mt-2">
+                <summary className="cursor-pointer text-[11px] font-semibold text-brand-red hover:text-red-700">
+                  View payment and challan details
+                </summary>
+                <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                  <dl className="grid gap-x-4 gap-y-2 text-[11px] sm:grid-cols-2">
+                    <div><dt className="text-slate-500">Invoice number</dt><dd className="mt-0.5 break-words font-semibold text-slate-800">{payment.invoiceNumber || '—'}</dd></div>
+                    <div><dt className="text-slate-500">Receipt ID</dt><dd className="mt-0.5 break-words font-semibold text-slate-800">{payment.id || '—'}</dd></div>
+                    <div><dt className="text-slate-500">Payment reference</dt><dd className="mt-0.5 break-words font-semibold text-slate-800">{payment.razorpayPaymentId || '—'}</dd></div>
+                    <div><dt className="text-slate-500">Payment method</dt><dd className="mt-0.5 font-semibold text-slate-800">{payment.paymentMode || '—'}</dd></div>
+                    <div><dt className="text-slate-500">Challan amount</dt><dd className="mt-0.5 font-semibold text-slate-800">{formatPaymentAmount(payment.subtotal)}</dd></div>
+                    <div><dt className="text-slate-500">Service fee</dt><dd className="mt-0.5 font-semibold text-slate-800">{formatPaymentAmount(payment.serviceFee)}</dd></div>
+                    <div><dt className="text-slate-500">GST</dt><dd className="mt-0.5 font-semibold text-slate-800">{formatPaymentAmount(payment.gstAmount)}</dd></div>
+                    <div><dt className="text-slate-500">Total paid</dt><dd className="mt-0.5 font-semibold text-slate-800">{formatPaymentAmount(payment.totalAmount)}</dd></div>
+                  </dl>
+                  <h3 className="mt-4 text-[12px] font-bold text-slate-800">
+                    Challans ({Array.isArray(payment.challans) ? payment.challans.length : 0})
+                  </h3>
+                  {Array.isArray(payment.challans) && payment.challans.length ? (
+                    <div className="mt-2 space-y-2">
+                      {payment.challans.map((challan, challanIndex) => (
+                        <div
+                          key={challan.id || challan.noticeId || challan.challanNumber || challanIndex}
+                          className="rounded-lg border border-slate-100 bg-white p-3"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <p className="text-[11px] font-bold text-slate-800">
+                              {challan.challanNumber || challan.noticeId || challan.noticeNumber || challan.id || 'Challan details unavailable'}
+                            </p>
+                            <p className="text-[11px] font-semibold text-slate-800">Fine: {formatPaymentAmount(challan.amount)}</p>
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-600">
+                            {challan.offenceDetails || challan.offenseDetails || challan.type || challan.description || 'Offence details unavailable'}
+                          </p>
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            Date: {formatChallanDate(challan.date || challan.challanDate || challan.offenceDate || challan.dateTime)}
+                            {' · '}
+                            Location: {challan.location || challan.challanPlace || challan.description || 'Not provided'}
+                          </p>
+                          {(challan.displayType || challan.section || challan.courtName) && (
+                            <p className="mt-1 text-[10px] text-slate-500">
+                              {[challan.displayType, challan.section && `Section ${challan.section}`, challan.courtName].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-slate-500">Challan-level details were not saved for this transaction.</p>
+                  )}
+                </div>
+              </details>
             </div>
           </div>
           <span className="shrink-0 text-[12px] font-bold text-slate-900">
@@ -395,6 +450,19 @@ function PaymentList({ payments }) {
       ))}
     </div>
   )
+}
+
+function formatPaymentAmount(amount) {
+  if (amount === null || amount === undefined || amount === '') return '—'
+  return `₹${(Number(amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+function formatChallanDate(date) {
+  if (!date) return 'Not provided'
+  const parsed = new Date(date)
+  return Number.isNaN(parsed.getTime())
+    ? String(date)
+    : parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function EmptyState({ title, description, action }) {

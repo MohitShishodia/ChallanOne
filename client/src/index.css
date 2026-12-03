@@ -324,18 +324,6 @@
     box-shadow: 0 8px 32px -12px rgba(220, 38, 38, 0.2);
   }
 
-  /* Post-payment step cards */
-  .otp-step-card {
-    @apply relative flex flex-col rounded-2xl md:rounded-3xl p-6 md:p-8 text-white overflow-hidden;
-    background: linear-gradient(145deg, #0a0a0a 0%, #1a1a1a 45%, #7f1d1d 100%);
-    box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.35);
-  }
-  .otp-step-card::before {
-    content: '';
-    @apply absolute inset-0 opacity-30 pointer-events-none;
-    background: radial-gradient(circle at 20% 0%, rgba(220, 38, 38, 0.5), transparent 50%);
-  }
-
   /* Footer */
   .site-footer {
     @apply bg-brand-black text-slate-400 py-8;

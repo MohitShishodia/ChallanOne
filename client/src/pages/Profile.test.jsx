@@ -24,8 +24,22 @@ describe('Profile', () => {
         userId: 'user-1',
         userEmail: 'mohit@example.com',
         totalAmount: 1250,
+        subtotal: 1000,
+        serviceFee: 200,
+        gstAmount: 36,
         paidAt: '2026-10-12T10:00:00.000Z',
         vehicleNumber: 'UP32AB1234',
+        invoiceNumber: 'CO/2026-27/00123',
+        razorpayPaymentId: 'pay_123',
+        paymentMode: 'UPI',
+        challans: [{
+          challanNumber: 'CH-001',
+          noticeId: 'NT-001',
+          offenceDetails: 'Signal violation',
+          date: '2026-10-11',
+          location: 'Lucknow',
+          amount: 1000,
+        }],
       },
       {
         id: 'payment-2',
@@ -44,14 +58,20 @@ describe('Profile', () => {
     }))
   })
 
-  it('shows a payment overview without exposing vehicle or challan details', async () => {
-    renderWithRouter(<Profile />, { route: '/profile', path: '/profile' })
+  it('shows payment totals and the saved vehicle and challan details', async () => {
+    const user = userEvent.setup()
+    renderWithRouter(<Profile />, { route: '/profile?tab=payments', path: '/profile' })
 
-    expect(await screen.findByText('Payments made')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Payments made' })).toBeInTheDocument()
     expect(screen.getAllByText('₹1,250').length).toBeGreaterThan(0)
-    expect(screen.getByText('Recent payments')).toBeInTheDocument()
     expect(screen.getByText('Challan payment')).toBeInTheDocument()
-    expect(screen.queryByText('UP32AB1234')).not.toBeInTheDocument()
+    expect(screen.getByText('Vehicle: UP32AB1234 · 1 challan(s)')).toBeInTheDocument()
+    await user.click(screen.getByText('View payment and challan details'))
+    expect(screen.getByText('CH-001')).toBeInTheDocument()
+    expect(screen.getByText('Signal violation')).toBeInTheDocument()
+    expect(screen.getByText(/Location: Lucknow/)).toBeInTheDocument()
+    expect(screen.getByText('pay_123')).toBeInTheDocument()
+    expect(screen.getByText('₹36.00')).toBeInTheDocument()
   })
 
   it('lets the user edit and save their profile details', async () => {
