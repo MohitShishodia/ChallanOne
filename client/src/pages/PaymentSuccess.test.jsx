@@ -58,7 +58,7 @@ describe('PaymentSuccess payment slip', () => {
     expect(printedHTML).toContain('CO/2026-27/00123')
     expect(printedHTML).toContain('/logo-emblem.svg')
     expect(printedHTML).toContain('Challan One Private Limited')
-    expect(printedHTML).toContain('Ground Floor WZ-96E NEW-2, KH. NO. 3978/1932 Ring Road, New Delhi')
+    expect(printedHTML).toContain('D-2, Raja Garden, Ring Rd, New Delhi, Delhi, 110015')
     expect(printedHTML).toContain('Phone: 9220372007')
     expect(printedHTML).toContain('Email: challanone1111@gmail.com')
     expect(printedHTML).toContain('GSTIN: 07AAOCC2011J1ZU')

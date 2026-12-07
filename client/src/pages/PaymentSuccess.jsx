@@ -9,7 +9,7 @@ const formatAmount = (amount) =>
 
 const COMPANY_DETAILS = {
   name: 'Challan One Private Limited',
-  address: 'Ground Floor WZ-96E NEW-2, KH. NO. 3978/1932 Ring Road, New Delhi',
+  address: 'D-2, Raja Garden, Ring Rd, New Delhi, Delhi, 110015',
   phone: '9220372007',
   email: 'challanone1111@gmail.com',
   gstin: '07AAOCC2011J1ZU',

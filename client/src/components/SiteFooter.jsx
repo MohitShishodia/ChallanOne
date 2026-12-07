@@ -19,6 +19,34 @@ export default function SiteFooter() {
             <p className="text-[13px] text-slate-400 leading-relaxed">
               India's most trusted platform for checking traffic challans and vehicle registration details.
             </p>
+            <div className="mt-4 flex items-center gap-3">
+              <a
+                href="https://www.facebook.com/share/1N2ZZHSKrh/?mibextid=wwXIfr"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="inline-flex items-center gap-2 text-[13px] text-slate-400 transition-colors hover:text-white"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8h3.4z" />
+                </svg>
+                Facebook
+              </a>
+              <a
+                href="https://www.instagram.com/challanone?hvrq=MXFhbXVsbW52bjhkYw=="
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="inline-flex items-center gap-2 text-[13px] text-slate-400 transition-colors hover:text-white"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle cx="17.5" cy="6.8" r="0.8" fill="currentColor" stroke="none" />
+                </svg>
+                Instagram
+              </a>
+            </div>
           </div>
           <div>
             <h4 className="text-[13px] font-semibold text-white tracking-wider uppercase mb-4">Quick Links</h4>
@@ -41,7 +69,7 @@ export default function SiteFooter() {
           <div>
             <h4 className="text-[13px] font-semibold text-white tracking-wider uppercase mb-4">Office</h4>
             <p className="text-[14px] leading-relaxed">
-              D-2, Ring Rd, Block D, Raja Garden,<br />New Delhi, Delhi, 110015
+              D-2, Raja Garden, Ring Rd,<br />New Delhi, Delhi, 110015
             </p>
           </div>
           <div>

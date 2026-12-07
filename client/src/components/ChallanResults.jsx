@@ -7,6 +7,7 @@ import './ChallanResults.css'
 const TABS = {
   ALL: 'all',
   PENDING: 'pending',
+  ONLINE_PAYABLE: 'online-payable',
   PAID: 'paid',
   COURT: 'court',
 }
@@ -70,6 +71,16 @@ function getChallanStateCode(challan) {
 
 function isCourtChallan(challan) {
   return Boolean(challan.isCourtChallan || challan.sentToRegCourt || challan.courtName)
+}
+
+function isOnlinePayableChallan(challan) {
+  const challanType = String(challan.challanType || '').toUpperCase()
+  return (
+    challan.status !== 'PAID' &&
+    !isCourtChallan(challan) &&
+    challanType !== 'OFFLINE' &&
+    challan.displayType !== 'Physical Challan'
+  )
 }
 
 function formatAmount(amount) {
@@ -340,6 +351,10 @@ export default function ChallanResults({
     () => data.challans.filter((c) => c.status !== 'PAID'),
     [data.challans]
   )
+  const onlinePayableChallans = useMemo(
+    () => data.challans.filter(isOnlinePayableChallan),
+    [data.challans]
+  )
   const paidChallans = useMemo(
     () => data.challans.filter((c) => c.status === 'PAID'),
     [data.challans]
@@ -373,6 +388,7 @@ export default function ChallanResults({
     }
 
     if (activeTab === TABS.PENDING) list = list.filter((c) => c.status !== 'PAID')
+    if (activeTab === TABS.ONLINE_PAYABLE) list = list.filter(isOnlinePayableChallan)
     if (activeTab === TABS.PAID) list = list.filter((c) => c.status === 'PAID')
     if (activeTab === TABS.COURT) list = list.filter((c) => isCourtChallan(c) && c.status !== 'PAID')
 
@@ -423,6 +439,7 @@ export default function ChallanResults({
   const tabs = [
     { id: TABS.ALL, label: 'All', count: data.challans.length, dot: null },
     { id: TABS.PENDING, label: 'Pending', count: pendingChallans.length, dot: 'bg-rose-500' },
+    { id: TABS.ONLINE_PAYABLE, label: 'Online Payable', count: onlinePayableChallans.length, dot: 'bg-sky-500' },
     { id: TABS.PAID, label: 'Paid', count: paidChallans.length, dot: 'bg-emerald-500' },
     { id: TABS.COURT, label: 'Court', count: courtChallans.length, dot: 'bg-amber-500' },
   ]
