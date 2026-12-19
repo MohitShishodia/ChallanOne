@@ -66,14 +66,48 @@ describe('Delhi OTP Routes', () => {
     assert.match(res.body.message, /mobile/i);
   });
 
-  it('POST /runs creates run on success', async () => {
-    global.fetch = async (_url, options) => {
+  it('POST /runs extracts nested RC fields and reuses them for SUBMIT_MOBILE', async () => {
+    global.fetch = async (url, options) => {
+      if (url.endsWith('/rc_info')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              rc_details: {
+                vehicle_chasi_number: 'MA3EJKD1S00123456',
+                vehicle_engine_number: 'ENG987890'
+              }
+            }
+          })
+        };
+      }
+
       const body = JSON.parse(options.body);
-      assert.equal(body.rc_number, 'DL05CX4567');
-      assert.equal(body.otpSource.code, 'DELHI_OTP');
-      assert.equal(body.chassisLast4, '3456');
-      assert.equal(body.engineLast4, '7890');
-      assert.equal(body.vehicleNumber, undefined);
+      if (url.endsWith('/runs')) {
+        assert.equal(body.rc_number, 'DL05CX4567');
+        assert.equal(body.otpSource.code, 'DELHI_OTP');
+        assert.equal(body.chassisLast4, '3456');
+        assert.equal(body.engineLast4, '7890');
+        assert.equal(body.vehicleNumber, undefined);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: {
+              runId: 'run-test-123',
+              status: 'AWAITING_OTP',
+              interactiveChallenge: { nextAction: 'SUBMIT_FETCH_OTP', availableActions: ['SUBMIT_FETCH_OTP'] }
+            },
+            message: 'Run created'
+          })
+        };
+      }
+
+      assert.equal(body.action, 'SUBMIT_MOBILE');
+      assert.equal(body.payload.chassisLast4, '3456');
+      assert.equal(body.payload.engineLast4, '7890');
       return {
         ok: true,
         status: 200,
@@ -84,7 +118,7 @@ describe('Delhi OTP Routes', () => {
             status: 'AWAITING_OTP',
             interactiveChallenge: { nextAction: 'SUBMIT_FETCH_OTP', availableActions: ['SUBMIT_FETCH_OTP'] }
           },
-          message: 'Run created'
+          message: 'Mobile submitted'
         })
       };
     };
@@ -101,6 +135,14 @@ describe('Delhi OTP Routes', () => {
     assert.equal(res.body.success, true);
     assert.equal(res.body.runId, 'run-test-123');
     assert.equal(res.body.nextAction, 'SUBMIT_FETCH_OTP');
+
+    const actionRes = await request(app, 'POST', '/api/delhi-otp/runs/run-test-123/actions', {
+      action: 'SUBMIT_MOBILE',
+      payload: { mobileNumber: '9876543210', vehicleNumber: 'DL05CX4567' }
+    });
+
+    assert.equal(actionRes.status, 200);
+    assert.equal(actionRes.body.success, true);
   });
 
   it('POST /runs/:runId/actions returns 400 for invalid action', async () => {

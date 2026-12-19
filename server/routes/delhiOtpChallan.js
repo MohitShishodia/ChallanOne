@@ -40,6 +40,51 @@ const APICLUB_API_KEY = process.env.APICLUB_API_KEY || '';
 
 const OTP_SOURCE_CODE = 'DELHI_OTP';
 
+const RC_FIELD_NAMES = {
+  chassis: new Set([
+    'vehiclechasi',
+    'vehiclechasino',
+    'vehiclechasinumber',
+    'vehiclechassisno',
+    'vehiclechassisnumber',
+    'chasi',
+    'chasino',
+    'chasinumber',
+    'chassis',
+    'chassisno',
+    'chassisnumber'
+  ]),
+  engine: new Set([
+    'vehicleengine',
+    'vehicleengineno',
+    'vehicleenginenumber',
+    'engine',
+    'engineno',
+    'enginenumber'
+  ])
+};
+
+function findRcField(data, fieldNames) {
+  const pending = [data];
+  const visited = new Set();
+
+  while (pending.length > 0) {
+    const record = pending.shift();
+    if (!record || typeof record !== 'object' || visited.has(record)) continue;
+    visited.add(record);
+
+    for (const [key, value] of Object.entries(record)) {
+      const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (fieldNames.has(normalizedKey) && value != null && String(value).trim()) {
+        return value;
+      }
+      if (value && typeof value === 'object') pending.push(value);
+    }
+  }
+
+  return '';
+}
+
 // In-memory cache: runId -> { chassisLast4, engineLast4, vehicleNumber }
 // Stores RC details fetched during run creation so the SUBMIT_MOBILE action can reuse them.
 const runRcCache = new Map();
@@ -57,12 +102,13 @@ async function fetchRcDetails(vehicleNumber) {
         'Content-Type': 'application/json',
         'x-api-key': APICLUB_API_KEY
       },
-      body: JSON.stringify({ vehicleId: vehicleNumber })
+      body: JSON.stringify({ vehicleId: vehicleNumber }),
+      signal: AbortSignal.timeout(25000)
     });
 
     const data = await response.json();
 
-    if (!data || data.error || data.status === 'error') {
+    if (!response.ok || !data || data.error || data.status === 'error') {
       console.warn('[DelhiOTP] RC API returned error, proceeding without chassis/engine:', data?.message || 'Unknown');
       return { chassisLast4: undefined, engineLast4: undefined };
     }
@@ -70,23 +116,8 @@ async function fetchRcDetails(vehicleNumber) {
     // Log raw response keys for debugging
     console.log('[DelhiOTP] RC API raw response keys:', JSON.stringify(Object.keys(data)));
 
-    // APIClub nests vehicle record in response; older shapes may use data/result
-    const record = data.response || data.data || data.result || data;
-
-    if (typeof record === 'object' && record !== null) {
-      console.log('[DelhiOTP] RC record keys:', JSON.stringify(Object.keys(record)));
-    }
-
-    // Try all known key patterns for chassis and engine across top-level and nested
-    const chassis =
-      record.vehicle_chasi_no || record.chassis_number || record.chassisNumber ||
-      record.chasi_no || record.chasiNo || record.chassis_no || record.chassisNo ||
-      data.vehicle_chasi_no || data.chassis_number || data.chassisNumber || '';
-
-    const engine =
-      record.vehicle_engine_no || record.engine_number || record.engineNumber ||
-      record.engine_no || record.engineNo ||
-      data.vehicle_engine_no || data.engine_number || data.engineNumber || '';
+    const chassis = findRcField(data, RC_FIELD_NAMES.chassis);
+    const engine = findRcField(data, RC_FIELD_NAMES.engine);
 
     console.log(`[DelhiOTP] Extracted — chassis: "${chassis}", engine: "${engine}"`);
 
@@ -189,7 +220,8 @@ router.post('/runs', async (req, res) => {
     if (envelope.runId) {
       runRcCache.set(envelope.runId, { chassisLast4, engineLast4, vehicleNumber: normalizedVehicle });
       // Auto-cleanup after 10 minutes
-      setTimeout(() => runRcCache.delete(envelope.runId), 10 * 60 * 1000);
+      const cleanupTimer = setTimeout(() => runRcCache.delete(envelope.runId), 10 * 60 * 1000);
+      cleanupTimer.unref?.();
     }
 
     logChallanSearch(req, {
