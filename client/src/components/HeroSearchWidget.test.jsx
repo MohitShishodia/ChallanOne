@@ -21,6 +21,7 @@ function CombinedResultsRoute() {
       <h1>Challan Results</h1>
       <p>{result?.vehicle.number}</p>
       <p>{result?.dataSource}</p>
+      <p>{result?.sourceErrors?.delhi}</p>
       {result?.challans.map((challan) => (
         <p key={challan.noticeId}>{challan.noticeId}</p>
       ))}
@@ -146,5 +147,76 @@ describe('HeroSearchWidget challan sources', () => {
     expect(screen.getByText('UP32AB1234')).toBeInTheDocument()
     expect(screen.getByText('EXT-1')).toBeInTheDocument()
     expect(screen.getByText('DL-1')).toBeInTheDocument()
+  })
+
+  it('shows e-Challan results when the Delhi OTP action is unavailable', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).includes('/api/external/challan')) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            source: 'CHALLANWALA',
+            vehicleNumber: 'UP32AB1234',
+            data: {
+              pendingChallans: [{
+                noticeNumber: 'EXT-2',
+                amount: 750,
+                challanStatus: 'pending',
+                offenseDetails: 'Speeding',
+                challanPlace: 'Lucknow',
+                challanDate: '2026-12-19'
+              }],
+              paidChallans: [],
+              disposedChallans: []
+            }
+          })
+        }
+      }
+
+      if (String(url).endsWith('/api/delhi-otp/runs')) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            runId: 'run-no-delhi-challans',
+            status: 'ACTION_REQUIRED',
+            nextAction: 'SUBMIT_MOBILE'
+          })
+        }
+      }
+
+      if (String(url).endsWith('/api/delhi-otp/runs/run-no-delhi-challans/actions')) {
+        return {
+          ok: false,
+          json: async () => ({
+            success: false,
+            message: 'Could not fetch chassis number from RC records.'
+          })
+        }
+      }
+
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<HeroSearchWidget />} />
+          <Route path="/pay-challan" element={<CombinedResultsRoute />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await user.type(screen.getByPlaceholderText(/Enter Vehicle Number/i), 'UP32AB1234')
+    await user.type(screen.getByLabelText('Registered Mobile Number *'), '9876543210')
+    await user.click(screen.getByRole('button', { name: /Fetch All & Send OTP/i }))
+
+    expect(await screen.findByText('Challan Results')).toBeInTheDocument()
+    expect(screen.getByText('EXT-2')).toBeInTheDocument()
+    expect(screen.getByText('Could not fetch chassis number from RC records.')).toBeInTheDocument()
+    expect(screen.queryByText('Fetching all challans and sending OTP...')).not.toBeInTheDocument()
   })
 })

@@ -113,6 +113,16 @@ export default function HeroSearchWidget() {
   const isOtpStep = (nextAction) =>
     nextAction === 'SUBMIT_FETCH_OTP' || nextAction === 'SUBMIT_LINK_OTP'
 
+  const markDelhiUnavailable = (message) => {
+    setDelhiError(message)
+    if (challanMode === 'all') {
+      setVerifiedDelhiChallans([])
+      setDelhiStep('loading')
+    } else {
+      setDelhiStep('error')
+    }
+  }
+
   const startResendCooldown = () => {
     setResendCooldown(30)
     if (cooldownRef.current) clearInterval(cooldownRef.current)
@@ -243,15 +253,18 @@ export default function HeroSearchWidget() {
     try {
       data = await delhiRequest
     } catch (error) {
-      setDelhiError(error?.message || 'Failed to initiate Delhi OTP flow')
-      setDelhiStep('error')
+      markDelhiUnavailable(error?.message || 'Failed to initiate Delhi OTP flow')
       setIsLoading(false)
       return
     }
 
     setRunId(data.runId)
     applyChallengeActions(data)
-    if (data.nextAction === 'SUBMIT_MOBILE' ||
+    if (data.status === 'COMPLETED') {
+      handleDelhiCompleted(data)
+    } else if (['FAILED', 'EXPIRED', 'CANCELLED'].includes(data.status)) {
+      markDelhiUnavailable(data.message || `Delhi challan lookup ended: ${data.status}`)
+    } else if (data.nextAction === 'SUBMIT_MOBILE' ||
         (!isOtpStep(data.nextAction) && !isOtpStep(data.nextOtpAction))) {
       await submitMobileAction(data.runId)
     } else {
@@ -302,7 +315,10 @@ export default function HeroSearchWidget() {
         challans: combinedChallans,
         pendingCount: pending.length,
         paidCount: combinedChallans.length - pending.length,
-        sourceErrors: externalError ? { external: externalError } : {}
+        sourceErrors: {
+          ...(delhiError ? { delhi: delhiError } : {}),
+          ...(externalError ? { external: externalError } : {})
+        }
       }
       navigate(
         `/pay-challan?vehicle=${encodeURIComponent(vehicle)}`,
@@ -320,6 +336,7 @@ export default function HeroSearchWidget() {
     externalFetchStatus,
     externalChallans,
     externalError,
+    delhiError,
     vehicleNumber,
     mobileNumber,
     navigate
@@ -340,20 +357,22 @@ export default function HeroSearchWidget() {
       })
       const data = await response.json()
       if (!data.success) {
-        setDelhiError(data.message || 'Failed to submit mobile number')
+        markDelhiUnavailable(data.message || 'Failed to submit mobile number')
         return
       }
       applyChallengeActions(data)
       if (data.isTerminal && data.status === 'COMPLETED') {
         handleDelhiCompleted(data)
+      } else if (data.isTerminal) {
+        markDelhiUnavailable(data.failureReason || `Delhi challan lookup ended: ${data.status}`)
       } else if (isOtpStep(data.nextAction) || isOtpStep(data.nextOtpAction)) {
         setDelhiStep('otp')
         startResendCooldown()
       } else {
-        setDelhiError(data.message || 'Unexpected response')
+        markDelhiUnavailable(data.message || 'Unexpected response from Delhi challan lookup')
       }
     } catch (err) {
-      setDelhiError(err.message || 'Network error')
+      markDelhiUnavailable(err.message || 'Network error')
     }
   }
 
@@ -377,13 +396,12 @@ export default function HeroSearchWidget() {
 
       if (!data.success) {
         if (data.expired) {
-          setDelhiError('Session expired. Please start again.')
-          setDelhiStep('error')
+          markDelhiUnavailable('Session expired. Please start again.')
         } else if (data.retriable) {
           setDelhiError(data.message || 'Invalid OTP. Please try again.')
           setOtp('')
         } else {
-          setDelhiError(data.message || 'OTP submission failed')
+          markDelhiUnavailable(data.message || 'OTP submission failed')
         }
         setIsLoading(false)
         return
@@ -394,14 +412,13 @@ export default function HeroSearchWidget() {
       if (data.isTerminal && data.status === 'COMPLETED') {
         handleDelhiCompleted(data)
       } else if (data.isTerminal) {
-        setDelhiError(data.failureReason || `Run ended with status: ${data.status}`)
-        setDelhiStep('error')
+        markDelhiUnavailable(data.failureReason || `Run ended with status: ${data.status}`)
       } else {
         setDelhiStep('loading')
         pollRunStatus()
       }
     } catch (err) {
-      setDelhiError(err.message || 'Network error during OTP submission')
+      markDelhiUnavailable(err.message || 'Network error during OTP submission')
     }
     setIsLoading(false)
   }
@@ -448,16 +465,14 @@ export default function HeroSearchWidget() {
       const response = await fetch(API.delhiOtp.getRun(runId))
       const data = await response.json()
       if (!data.success) {
-        setDelhiError(data.message || 'Failed to fetch status')
-        setDelhiStep('error')
+        markDelhiUnavailable(data.message || 'Failed to fetch status')
         return
       }
       if (data.isTerminal) {
         if (data.status === 'COMPLETED') {
           handleDelhiCompleted(data)
         } else {
-          setDelhiError(data.failureReason || `Run ended: ${data.status}`)
-          setDelhiStep('error')
+          markDelhiUnavailable(data.failureReason || `Run ended: ${data.status}`)
         }
       } else if (isOtpStep(data.nextAction) || isOtpStep(data.nextOtpAction)) {
         applyChallengeActions(data)
@@ -466,8 +481,7 @@ export default function HeroSearchWidget() {
         pollRef.current = setTimeout(() => pollRunStatus(), 3000)
       }
     } catch (err) {
-      setDelhiError(err.message || 'Polling failed')
-      setDelhiStep('error')
+      markDelhiUnavailable(err.message || 'Polling failed')
     }
   }
 
