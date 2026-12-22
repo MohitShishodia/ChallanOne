@@ -117,13 +117,17 @@ describe('PayChallan page', () => {
             courtFee: 0
           }],
           pendingCount: 1,
-          paidCount: 0
+          paidCount: 0,
+          sourceErrors: {
+            delhi: 'Could not fetch chassis number from RC records'
+          }
         }
       }
     })
 
     expect(screen.getByText('HOME-001')).toBeInTheDocument()
     expect(screen.getByDisplayValue('UP32AB1234')).toBeInTheDocument()
+    expect(screen.queryByText(/Delhi challans could not be verified/i)).not.toBeInTheDocument()
   })
 
   it('shows Delhi OTP flow when Delhi State Challan is selected', async () => {

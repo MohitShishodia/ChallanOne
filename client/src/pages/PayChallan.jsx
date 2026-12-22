@@ -845,15 +845,6 @@ export default function PayChallan() {
                 </p>
               )}
 
-              {showResult && data.sourceErrors?.delhi && (
-                <p
-                  role="status"
-                  className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800"
-                >
-                  Delhi challans could not be verified: {data.sourceErrors.delhi}. Showing available e-Challan/Parivahan results.
-                </p>
-              )}
-
               {showResult && (
                 <ChallanResults
                   data={data}
