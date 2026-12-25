@@ -384,12 +384,6 @@ router.post('/runs/:runId/actions', async (req, res) => {
         };
       }
 
-      if (!enrichedPayload.chassisLast4 || !isValidLastFourDigits(enrichedPayload.chassisLast4)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Could not fetch chassis number from RC records. Please verify the vehicle number and try again.'
-        });
-      }
     }
 
     const requestBody = buildActionRequestBody(action, enrichedPayload);
