@@ -45,14 +45,37 @@ describe('Delhi OTP Routes', () => {
     assert.equal(res.body.success, false);
   });
 
-  it('POST /runs returns 400 for invalid chassis length', async () => {
+  it('POST /runs returns 422 for invalid chassis length', async () => {
     const app = createTestApp();
+    global.fetch = async (url) => {
+      if (url.endsWith('/rc_info')) {
+        return { ok: true, status: 200, json: async () => ({ data: {} }) };
+      }
+      throw new Error('ChallanWala must not be called with an invalid chassis number');
+    };
     const res = await request(app, 'POST', '/api/delhi-otp/runs', {
       vehicleNumber: 'DL05CX4567',
       mobileNumber: '9876543210',
       chassisNumber: '123'
     });
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 422);
+    assert.match(res.body.message, /chassis/i);
+  });
+
+  it('POST /runs does not call ChallanWala when RC details have no chassis', async () => {
+    const app = createTestApp();
+    global.fetch = async (url) => {
+      if (url.endsWith('/rc_info')) {
+        return { ok: true, status: 200, json: async () => ({ data: {} }) };
+      }
+      throw new Error('ChallanWala must not be called without chassis digits');
+    };
+
+    const res = await request(app, 'POST', '/api/delhi-otp/runs', {
+      vehicleNumber: 'DL05CX4567',
+      mobileNumber: '9876543210'
+    });
+    assert.equal(res.status, 422);
     assert.match(res.body.message, /chassis/i);
   });
 
@@ -145,65 +168,42 @@ describe('Delhi OTP Routes', () => {
     assert.equal(actionRes.body.success, true);
   });
 
-  it('submits mobile and continues OTP when the RC provider has no chassis value', async () => {
-    let mobileActionPayload;
+  it('attaches chassis returned by RC details and skips the duplicate RC lookup', async () => {
+    let challanRunPayload;
     global.fetch = async (url, options) => {
       if (url.endsWith('/rc_info')) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ data: { rc_details: { registration_number: 'DL05CX4567' } } })
-        };
+        throw new Error('RC details were already supplied by the client');
       }
 
       if (url.endsWith('/runs')) {
+        challanRunPayload = JSON.parse(options.body);
         return {
           ok: true,
           status: 200,
           json: async () => ({
             success: true,
             data: {
-              runId: 'run-no-chassis',
-              status: 'ACTION_REQUIRED',
-              interactiveChallenge: { nextAction: 'SUBMIT_MOBILE', availableActions: ['SUBMIT_MOBILE'] }
+              runId: 'run-with-rc-details',
+              status: 'AWAITING_OTP',
+              interactiveChallenge: { nextAction: 'SUBMIT_FETCH_OTP', availableActions: ['SUBMIT_FETCH_OTP'] }
             }
           })
         };
       }
 
-      const requestBody = JSON.parse(options.body);
-      assert.equal(requestBody.action, 'SUBMIT_MOBILE');
-      mobileActionPayload = requestBody.payload;
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          data: {
-            runId: 'run-no-chassis',
-            status: 'AWAITING_OTP',
-            interactiveChallenge: { nextAction: 'SUBMIT_FETCH_OTP', availableActions: ['SUBMIT_FETCH_OTP'] }
-          }
-        })
-      };
+      throw new Error(`Unexpected external request: ${url}`);
     };
 
     const app = createTestApp();
     const runRes = await request(app, 'POST', '/api/delhi-otp/runs', {
       vehicleNumber: 'DL05CX4567',
-      mobileNumber: '9876543210'
+      mobileNumber: '9876543210',
+      chassisNumber: 'MA3EJKD1S00123456',
+      engineNumber: 'ENG987890'
     });
     assert.equal(runRes.status, 200);
-
-    const actionRes = await request(app, 'POST', '/api/delhi-otp/runs/run-no-chassis/actions', {
-      action: 'SUBMIT_MOBILE',
-      payload: { mobileNumber: '9876543210', vehicleNumber: 'DL05CX4567' }
-    });
-    assert.equal(actionRes.status, 200);
-    assert.equal(actionRes.body.success, true);
-    assert.equal(actionRes.body.nextAction, 'SUBMIT_FETCH_OTP');
-    assert.equal(mobileActionPayload.mobileNumber, '9876543210');
-    assert.equal(mobileActionPayload.chassisLast4, undefined);
+    assert.equal(challanRunPayload.chassisLast4, '3456');
+    assert.equal(challanRunPayload.engineLast4, '7890');
   });
 
   it('POST /runs/:runId/actions returns 400 for invalid action', async () => {

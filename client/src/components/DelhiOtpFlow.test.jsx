@@ -22,17 +22,14 @@ describe('DelhiOtpFlow', () => {
     expect(screen.getByText(/Delhi State Challan/i)).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/DL05CX4567/i)).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/10-digit mobile/i)).toBeInTheDocument()
-    expect(screen.getAllByPlaceholderText(/Last 4 digits/i)).toHaveLength(2)
+    expect(screen.queryByPlaceholderText(/Last 4 digits/i)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Send OTP/i })).toBeInTheDocument()
   })
 
-  it('limits chassis and engine inputs to 4 characters', async () => {
-    const user = userEvent.setup()
+  it('does not ask for chassis or engine characters', () => {
     render(<DelhiOtpFlow onChallansFound={onChallansFound} onBack={onBack} />)
 
-    const chassisInput = screen.getAllByPlaceholderText(/Last 4 digits/i)[0]
-    await user.type(chassisInput, '123456')
-    expect(chassisInput).toHaveValue('1234')
+    expect(screen.queryByPlaceholderText(/Last 4 digits/i)).not.toBeInTheDocument()
   })
 
   it('calls onBack when back button is clicked', async () => {
@@ -44,19 +41,42 @@ describe('DelhiOtpFlow', () => {
   })
 
   it('shows OTP step after successful run creation', async () => {
-    globalThis.fetch = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        success: true,
-        runId: 'run-abc',
-        status: 'AWAITING_OTP',
-        nextAction: 'SUBMIT_FETCH_OTP',
-        nextOtpAction: 'SUBMIT_FETCH_OTP',
-        resendAction: 'RESEND_FETCH_OTP',
-        cancelAction: 'CANCEL_RUN'
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            vehicle: {
+              response: {
+                chassis_number: 'MA3EJKD1S00123456',
+                engine_number: 'ENG987890'
+              }
+            }
+          })
+        }
+      }
+
+      expect(JSON.parse(options.body)).toMatchObject({
+        vehicleNumber: 'DL05CX4567',
+        mobileNumber: '9876543210',
+        chassisNumber: 'MA3EJKD1S00123456',
+        engineNumber: 'ENG987890'
       })
-    }))
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          runId: 'run-abc',
+          status: 'AWAITING_OTP',
+          nextAction: 'SUBMIT_FETCH_OTP',
+          nextOtpAction: 'SUBMIT_FETCH_OTP',
+          resendAction: 'RESEND_FETCH_OTP',
+          cancelAction: 'CANCEL_RUN'
+        })
+      }
+    })
 
     const user = userEvent.setup()
     render(<DelhiOtpFlow onChallansFound={onChallansFound} onBack={onBack} />)

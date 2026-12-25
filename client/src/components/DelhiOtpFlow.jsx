@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { API } from '../config/api'
+import { createDelhiOtpRun } from '../utils/delhiOtp'
 
 const STEPS = {
   INPUT: 'INPUT',
@@ -67,16 +68,7 @@ export default function DelhiOtpFlow({ onChallansFound, onBack, onCancel, initia
     setLoading(true)
 
     try {
-      const response = await fetch(API.delhiOtp.createRun, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({
-          vehicleNumber: vehicleNumber.trim(),
-          mobileNumber: mobileNumber.trim(),
-        })
-      })
-
-      const data = await response.json()
+      const data = await createDelhiOtpRun(vehicleNumber, mobileNumber)
 
       if (!data.success) {
         setError(data.message || 'Failed to initiate Delhi OTP flow')

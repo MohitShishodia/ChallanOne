@@ -171,7 +171,7 @@ function getAuthHeaders() {
 
 router.post('/runs', async (req, res) => {
   try {
-    const { vehicleNumber, mobileNumber, chassisNumber } = req.body;
+    const { vehicleNumber, mobileNumber, chassisNumber, engineNumber } = req.body;
 
     if (!vehicleNumber || !mobileNumber) {
       return res.status(400).json({
@@ -194,18 +194,28 @@ router.post('/runs', async (req, res) => {
       ? normalizeLastFourDigits(chassisNumber)
       : undefined;
     if (chassisNumber && (!providedChassisLast4 || !isValidLastFourDigits(providedChassisLast4))) {
-      return res.status(400).json({
+      return res.status(422).json({
         success: false,
-        message: 'Chassis number must contain at least 4 letters or numbers.'
+        message: 'RC Details returned an invalid chassis number for Delhi OTP verification.'
       });
     }
 
     console.log(`[DelhiOTP] Creating run for vehicle: ${normalizedVehicle}, mobile: ${normalizedMobile}`);
 
-    // Auto-fetch chassis and engine last 4 digits from RC API
-    const rcDetails = await fetchRcDetails(normalizedVehicle);
+    const engineCandidate = normalizeLastFourDigits(engineNumber);
+    const providedEngineLast4 = isValidLastFourDigits(engineCandidate) ? engineCandidate : undefined;
+    const rcDetails = providedChassisLast4
+      ? { chassisLast4: providedChassisLast4, engineLast4: providedEngineLast4 }
+      : await fetchRcDetails(normalizedVehicle);
     const chassisLast4 = providedChassisLast4 || rcDetails.chassisLast4;
-    const engineLast4 = rcDetails.engineLast4;
+    const engineLast4 = providedEngineLast4 || rcDetails.engineLast4;
+
+    if (!chassisLast4 || !isValidLastFourDigits(chassisLast4)) {
+      return res.status(422).json({
+        success: false,
+        message: 'RC Details did not return a valid chassis number required for Delhi OTP verification.'
+      });
+    }
 
     const payload = buildCreateRunPayload({
       vehicleNumber: normalizedVehicle,
@@ -384,6 +394,12 @@ router.post('/runs/:runId/actions', async (req, res) => {
         };
       }
 
+      if (!enrichedPayload.chassisLast4 || !isValidLastFourDigits(enrichedPayload.chassisLast4)) {
+        return res.status(422).json({
+          success: false,
+          message: 'RC Details did not return a valid chassis number required for Delhi OTP verification.'
+        });
+      }
     }
 
     const requestBody = buildActionRequestBody(action, enrichedPayload);

@@ -8,6 +8,7 @@ import PaymentSummaryPanel from '../components/PaymentSummaryPanel'
 import RecentSearches, { SearchLoadingButton } from '../components/RecentSearches'
 import SearchLoadingOverlay from '../components/SearchLoadingOverlay'
 import { useFeatures } from '../context/FeatureContext'
+import { createDelhiOtpRun } from '../utils/delhiOtp'
 import {
   FLOW_TYPES,
   transformExternalChallans,
@@ -152,16 +153,7 @@ export default function PayChallan() {
     setRecentRefreshKey((k) => k + 1)
 
     const createDelhiRun = async () => {
-      const response = await fetch(API.delhiOtp.createRun, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ vehicleNumber: trimmed, mobileNumber: trimmedMobile })
-      })
-      const result = await response.json()
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Failed to start Delhi OTP verification')
-      }
-      return result
+      return createDelhiOtpRun(trimmed, trimmedMobile)
     }
 
     const externalResultPromise = requestExternalChallans(trimmed).then(

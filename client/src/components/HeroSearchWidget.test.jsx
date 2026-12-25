@@ -30,6 +30,16 @@ function CombinedResultsRoute() {
 }
 
 describe('HeroSearchWidget challan sources', () => {
+  const rcDetailsResponse = {
+    success: true,
+    vehicle: {
+      response: {
+        chassis_number: 'MA3EJKD1S00123456',
+        engine_number: 'ENG987890'
+      }
+    }
+  }
+
   it('offers all three challan sources and asks for a mobile for combined search', () => {
     render(
       <MemoryRouter>
@@ -51,11 +61,21 @@ describe('HeroSearchWidget challan sources', () => {
       resolveExternalRequest = resolve
     })
     const fetchMock = vi.fn(async (url, options = {}) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return { ok: true, json: async () => rcDetailsResponse }
+      }
+
       if (String(url).includes('/api/external/challan')) {
         return externalResponse
       }
 
       if (String(url).endsWith('/api/delhi-otp/runs')) {
+        expect(JSON.parse(options.body)).toMatchObject({
+          vehicleNumber: 'UP32AB1234',
+          mobileNumber: '9876543210',
+          chassisNumber: 'MA3EJKD1S00123456',
+          engineNumber: 'ENG987890'
+        })
         return {
           ok: true,
           json: async () => ({
@@ -151,6 +171,10 @@ describe('HeroSearchWidget challan sources', () => {
 
   it('continues Delhi OTP automatically without asking for chassis characters', async () => {
     const fetchMock = vi.fn(async (url) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return { ok: true, json: async () => rcDetailsResponse }
+      }
+
       if (String(url).includes('/api/external/challan')) {
         return {
           ok: true,

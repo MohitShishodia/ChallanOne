@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { API, API_BASE_URL } from '../config/api'
 import { transformExternalChallans } from '../utils/challanUtils'
+import { createDelhiOtpRun } from '../utils/delhiOtp'
 import './HeroSearchWidget.css'
 
 /* ── Service tabs (3 tabs only) ── */
@@ -161,19 +162,7 @@ export default function HeroSearchWidget() {
     setIsLoading(true)
 
     try {
-      const response = await fetch(API.delhiOtp.createRun, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vehicleNumber: vehicleNumber.trim(),
-          mobileNumber: mobileNumber.trim(),
-        }),
-      })
-
-      const data = await response.json()
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Failed to initiate Delhi OTP flow')
-      }
+      const data = await createDelhiOtpRun(vehicleNumber, mobileNumber)
 
       setRunId(data.runId)
       applyChallengeActions(data)
@@ -221,20 +210,7 @@ export default function HeroSearchWidget() {
       return transformExternalChallans(result)
     })
 
-    const delhiRequest = fetch(API.delhiOtp.createRun, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        vehicleNumber: vehicleNumber.trim(),
-        mobileNumber: mobileNumber.trim()
-      })
-    }).then(async (response) => {
-      const result = await response.json()
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Failed to initiate Delhi OTP flow')
-      }
-      return result
-    })
+    const delhiRequest = createDelhiOtpRun(vehicleNumber, mobileNumber)
 
     externalRequest.then((result) => {
       setExternalChallans(result.challans)

@@ -67,6 +67,16 @@ const mockDelhiRun = {
   nextOtpAction: 'SUBMIT_FETCH_OTP'
 }
 
+const mockRcDetailsResponse = {
+  success: true,
+  vehicle: {
+    response: {
+      chassis_number: 'MA3EJKD1S00123456',
+      engine_number: 'ENG987890'
+    }
+  }
+}
+
 describe('PayChallan page', () => {
   const httpFetch = globalThis.fetch
 
@@ -180,6 +190,9 @@ describe('PayChallan page', () => {
 
   it('starts both sources together and combines their challans after Delhi OTP', async () => {
     globalThis.fetch = vi.fn(async (url) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return { ok: true, json: async () => mockRcDetailsResponse }
+      }
       if (String(url).includes('/api/external/challan')) {
         return {
           ok: true,
@@ -212,7 +225,12 @@ describe('PayChallan page', () => {
       expect.stringContaining('/api/delhi-otp/runs'),
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ vehicleNumber: 'UP32AB1234', mobileNumber: '9876543210' })
+        body: JSON.stringify({
+          vehicleNumber: 'UP32AB1234',
+          mobileNumber: '9876543210',
+          chassisNumber: 'MA3EJKD1S00123456',
+          engineNumber: 'ENG987890'
+        })
       })
     )
 
@@ -234,6 +252,9 @@ describe('PayChallan page', () => {
       resolveExternalRequest = resolve
     })
     globalThis.fetch = vi.fn((url) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return Promise.resolve({ ok: true, json: async () => mockRcDetailsResponse })
+      }
       if (String(url).includes('/api/external/challan')) return externalResponse
       if (String(url).includes('/api/delhi-otp/runs')) {
         return Promise.resolve({ ok: true, json: async () => mockDelhiRun })
@@ -263,6 +284,9 @@ describe('PayChallan page', () => {
       resolveExternalRequest = resolve
     })
     globalThis.fetch = vi.fn((url) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return Promise.resolve({ ok: true, json: async () => mockRcDetailsResponse })
+      }
       if (String(url).includes('/api/external/challan')) return externalResponse
       if (String(url).includes('/api/delhi-otp/runs')) {
         return Promise.resolve({ ok: true, json: async () => mockDelhiRun })
@@ -288,6 +312,9 @@ describe('PayChallan page', () => {
 
   it('shows an error when both sources return no challans', async () => {
     globalThis.fetch = vi.fn(async (url) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return { ok: true, json: async () => mockRcDetailsResponse }
+      }
       if (String(url).includes('/api/external/challan')) {
         return {
           ok: true,
@@ -359,6 +386,9 @@ describe('PayChallan page', () => {
 
   it('starts both sources when homepage submits vehicle and mobile for All Challans', async () => {
     globalThis.fetch = vi.fn(async (url) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return { ok: true, json: async () => mockRcDetailsResponse }
+      }
       if (String(url).includes('/api/external/challan')) {
         return { ok: true, json: async () => mockChallanApiResponse }
       }
@@ -384,7 +414,12 @@ describe('PayChallan page', () => {
       expect.stringContaining('/api/delhi-otp/runs'),
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ vehicleNumber: 'UP32AB1234', mobileNumber: '9876543210' })
+        body: JSON.stringify({
+          vehicleNumber: 'UP32AB1234',
+          mobileNumber: '9876543210',
+          chassisNumber: 'MA3EJKD1S00123456',
+          engineNumber: 'ENG987890'
+        })
       })
     )
     expect(globalThis.fetch).toHaveBeenCalledWith(
@@ -395,6 +430,9 @@ describe('PayChallan page', () => {
 
   it('fetches fresh challan data instead of restoring cache', async () => {
     globalThis.fetch = vi.fn((url, options) => {
+      if (String(url).includes('/api/external/vehicle/')) {
+        return Promise.resolve({ ok: true, json: async () => mockRcDetailsResponse })
+      }
       if (String(url).includes('/api/external/challan')) {
         const body = JSON.parse(options?.body || '{}')
         expect(body.bypassCache).toBe(true)
