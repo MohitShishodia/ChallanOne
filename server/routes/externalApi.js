@@ -43,17 +43,15 @@ function setCachedChallan(vehicleNumber, payload) {
  * Rate limited: 10 calls per day per user
  */
 router.get('/vehicle/:vehicleNumber', userAuth, rcDetailsLimiter, async (req, res) => {
-    try {
-        const { vehicleNumber } = req.params;
+    const normalizedVehicleNumber = String(req.params.vehicleNumber || '').replace(/[\s-]/g, '').toUpperCase();
 
-        if (!vehicleNumber) {
+    try {
+        if (!normalizedVehicleNumber) {
             return res.status(400).json({
                 success: false,
                 message: 'Vehicle number is required'
             });
         }
-
-        const normalizedVehicleNumber = vehicleNumber.replace(/[\s-]/g, '').toUpperCase();
 
         console.log(`[APIClub] Fetching vehicle info for: ${normalizedVehicleNumber}`);
 
@@ -73,8 +71,9 @@ router.get('/vehicle/:vehicleNumber', userAuth, rcDetailsLimiter, async (req, re
         const data = await response.json();
         const responseTimeMs = Date.now() - startTime;
 
-        if (!data || data.error || data.status === 'error') {
+        if (!response.ok || !data || data.error || data.status === 'error') {
             console.error('APIClub error:', data?.message || data?.error || 'Unknown error');
+            const upstreamStatus = Number(data?.code || response.status);
             // Log the failed attempt
             await logChallanSearch(req, {
                 vehicleNumber: normalizedVehicleNumber,
@@ -84,9 +83,9 @@ router.get('/vehicle/:vehicleNumber', userAuth, rcDetailsLimiter, async (req, re
                 errorMessage: data?.message || 'External API error',
                 metadata: { source: 'APICLUB', externalResponse: data }
             });
-            return res.status(404).json({
+            return res.status(upstreamStatus === 404 ? 404 : 502).json({
                 success: false,
-                message: data?.message || 'Vehicle not found or external API error',
+                message: data?.message || 'RC Details provider is temporarily unavailable. Please try again later.',
                 externalResponse: data
             });
         }

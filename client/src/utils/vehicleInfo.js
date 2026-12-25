@@ -74,7 +74,9 @@ async function doFetchVehicleInfo(trimmed) {
     if (data.message?.includes('limit exceeded')) {
       throw new Error(data.message)
     }
-    throw new Error(data.message || 'Vehicle not found')
+    const requestId = data.externalResponse?.request_id
+    const message = data.message || 'Vehicle not found'
+    throw new Error(requestId ? `${message} (Reference: ${requestId})` : message)
   }
 
   const v = data.vehicle.response
