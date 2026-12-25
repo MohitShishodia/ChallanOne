@@ -45,11 +45,18 @@ const RC_FIELD_NAMES = {
     'vehiclechasi',
     'vehiclechasino',
     'vehiclechasinumber',
+    'vehiclechasis',
+    'vehiclechasisno',
+    'vehiclechasisnumber',
+    'vehiclechassis',
     'vehiclechassisno',
     'vehiclechassisnumber',
     'chasi',
     'chasino',
     'chasinumber',
+    'chasis',
+    'chasisno',
+    'chasisnumber',
     'chassis',
     'chassisno',
     'chassisnumber'
@@ -164,7 +171,7 @@ function getAuthHeaders() {
 
 router.post('/runs', async (req, res) => {
   try {
-    const { vehicleNumber, mobileNumber } = req.body;
+    const { vehicleNumber, mobileNumber, chassisNumber } = req.body;
 
     if (!vehicleNumber || !mobileNumber) {
       return res.status(400).json({
@@ -183,10 +190,22 @@ router.post('/runs', async (req, res) => {
       });
     }
 
+    const providedChassisLast4 = chassisNumber
+      ? normalizeLastFourDigits(chassisNumber)
+      : undefined;
+    if (chassisNumber && (!providedChassisLast4 || !isValidLastFourDigits(providedChassisLast4))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Chassis number must contain at least 4 letters or numbers.'
+      });
+    }
+
     console.log(`[DelhiOTP] Creating run for vehicle: ${normalizedVehicle}, mobile: ${normalizedMobile}`);
 
     // Auto-fetch chassis and engine last 4 digits from RC API
-    const { chassisLast4, engineLast4 } = await fetchRcDetails(normalizedVehicle);
+    const rcDetails = await fetchRcDetails(normalizedVehicle);
+    const chassisLast4 = providedChassisLast4 || rcDetails.chassisLast4;
+    const engineLast4 = rcDetails.engineLast4;
 
     const payload = buildCreateRunPayload({
       vehicleNumber: normalizedVehicle,

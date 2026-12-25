@@ -149,7 +149,7 @@ describe('HeroSearchWidget challan sources', () => {
     expect(screen.getByText('DL-1')).toBeInTheDocument()
   })
 
-  it('shows e-Challan results when the Delhi OTP action is unavailable', async () => {
+  it('continues Delhi OTP automatically without asking for chassis characters', async () => {
     const fetchMock = vi.fn(async (url) => {
       if (String(url).includes('/api/external/challan')) {
         return {
@@ -188,10 +188,12 @@ describe('HeroSearchWidget challan sources', () => {
 
       if (String(url).endsWith('/api/delhi-otp/runs/run-no-delhi-challans/actions')) {
         return {
-          ok: false,
+          ok: true,
           json: async () => ({
-            success: false,
-            message: 'Could not fetch chassis number from RC records.'
+            success: true,
+            runId: 'run-no-delhi-challans',
+            nextAction: 'SUBMIT_FETCH_OTP',
+            nextOtpAction: 'SUBMIT_FETCH_OTP'
           })
         }
       }
@@ -214,9 +216,7 @@ describe('HeroSearchWidget challan sources', () => {
     await user.type(screen.getByLabelText('Registered Mobile Number *'), '9876543210')
     await user.click(screen.getByRole('button', { name: /Fetch All & Send OTP/i }))
 
-    expect(await screen.findByText('Challan Results')).toBeInTheDocument()
-    expect(screen.getByText('EXT-2')).toBeInTheDocument()
-    expect(screen.getByText('Could not fetch chassis number from RC records.')).toBeInTheDocument()
-    expect(screen.queryByText('Fetching all challans and sending OTP...')).not.toBeInTheDocument()
+    expect(await screen.findByPlaceholderText('Enter OTP')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Last 4 characters of chassis number')).not.toBeInTheDocument()
   })
 })

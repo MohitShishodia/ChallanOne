@@ -75,7 +75,7 @@ describe('Delhi OTP Routes', () => {
           json: async () => ({
             data: {
               rc_details: {
-                vehicle_chasi_number: 'MA3EJKD1S00123456',
+                vehicle_chasis_no: 'MA3EJKD1S00123456',
                 vehicle_engine_number: 'ENG987890'
               }
             }
